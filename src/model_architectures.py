@@ -18,11 +18,11 @@ except ImportError:
 def get_model(model_name, num_classes=1000, pretrained=True, freeze_backbone=False):
     """
     Get pre-trained model with custom classifier.
-    
+
     Parameters
     ----------
     model_name : str
-        Model architecture: 'resnet18', 'resnet50', 'efficientnet_b0', 
+        Model architecture: 'resnet18', 'resnet50', 'efficientnet_b0',
         'vit_base', 'mobilenet_v3'
     num_classes : int
         Number of output classes
@@ -30,35 +30,35 @@ def get_model(model_name, num_classes=1000, pretrained=True, freeze_backbone=Fal
         Load pre-trained weights
     freeze_backbone : bool
         Freeze backbone layers
-    
+
     Returns
     -------
     model : nn.Module
         Model ready for transfer learning
     """
     model_name = model_name.lower()
-    
+
     # ResNet models
     if model_name == 'resnet18':
         model = models.resnet18(pretrained=pretrained)
         num_features = model.fc.in_features
         model.fc = nn.Linear(num_features, num_classes)
-        
+
     elif model_name == 'resnet34':
         model = models.resnet34(pretrained=pretrained)
         num_features = model.fc.in_features
         model.fc = nn.Linear(num_features, num_classes)
-        
+
     elif model_name == 'resnet50':
         model = models.resnet50(pretrained=pretrained)
         num_features = model.fc.in_features
         model.fc = nn.Linear(num_features, num_classes)
-        
+
     elif model_name == 'resnet101':
         model = models.resnet101(pretrained=pretrained)
         num_features = model.fc.in_features
         model.fc = nn.Linear(num_features, num_classes)
-        
+
     # EfficientNet models (using torchvision or timm)
     elif model_name.startswith('efficientnet'):
         if TIMM_AVAILABLE:
@@ -75,17 +75,17 @@ def get_model(model_name, num_classes=1000, pretrained=True, freeze_backbone=Fal
                 model = models.efficientnet_b3(pretrained=pretrained)
             else:
                 raise ValueError(f"EfficientNet variant {model_name} not available without timm")
-            
+
             num_features = model.classifier[1].in_features
             model.classifier[1] = nn.Linear(num_features, num_classes)
-    
+
     # Vision Transformer
     elif model_name.startswith('vit'):
         if not TIMM_AVAILABLE:
             raise ValueError("Vision Transformer requires timm library: pip install timm")
-        
+
         model = timm.create_model(model_name, pretrained=pretrained, num_classes=num_classes)
-    
+
     # MobileNet
     elif model_name.startswith('mobilenet'):
         if model_name == 'mobilenet_v2':
@@ -102,7 +102,7 @@ def get_model(model_name, num_classes=1000, pretrained=True, freeze_backbone=Fal
             model.classifier[3] = nn.Linear(num_features, num_classes)
         else:
             raise ValueError(f"Unknown MobileNet variant: {model_name}")
-    
+
     # VGG
     elif model_name.startswith('vgg'):
         if model_name == 'vgg16':
@@ -111,17 +111,17 @@ def get_model(model_name, num_classes=1000, pretrained=True, freeze_backbone=Fal
             model = models.vgg19(pretrained=pretrained)
         else:
             raise ValueError(f"Unknown VGG variant: {model_name}")
-        
+
         num_features = model.classifier[6].in_features
         model.classifier[6] = nn.Linear(num_features, num_classes)
-    
+
     else:
         raise ValueError(f"Unknown model: {model_name}")
-    
+
     # Freeze backbone if requested
     if freeze_backbone:
         freeze_backbone_layers(model)
-    
+
     return model
 
 
@@ -129,7 +129,7 @@ def freeze_backbone_layers(model):
     """Freeze all layers except the final classifier."""
     for param in model.parameters():
         param.requires_grad = False
-    
+
     # Unfreeze classifier
     if hasattr(model, 'fc'):  # ResNet
         for param in model.fc.parameters():
@@ -145,7 +145,7 @@ def freeze_backbone_layers(model):
 def get_model_info(model):
     """
     Get model information.
-    
+
     Returns
     -------
     info : dict
@@ -153,12 +153,12 @@ def get_model_info(model):
     """
     total_params = sum(p.numel() for p in model.parameters())
     trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    
+
     # Calculate model size in MB
     param_size = sum(p.numel() * p.element_size() for p in model.parameters())
     buffer_size = sum(b.numel() * b.element_size() for b in model.buffers())
     size_mb = (param_size + buffer_size) / 1024 / 1024
-    
+
     return {
         'total_params': total_params,
         'trainable_params': trainable_params,
@@ -170,7 +170,7 @@ def get_model_info(model):
 class CustomClassifier(nn.Module):
     """
     Custom classifier head with dropout and batch normalization.
-    
+
     Parameters
     ----------
     input_features : int
@@ -182,12 +182,12 @@ class CustomClassifier(nn.Module):
     dropout : float
         Dropout rate
     """
-    
+
     def __init__(self, input_features, num_classes, hidden_sizes=None, dropout=0.5):
         super(CustomClassifier, self).__init__()
-        
+
         layers = []
-        
+
         if hidden_sizes is not None:
             # Multi-layer classifier
             prev_size = input_features
@@ -199,7 +199,7 @@ class CustomClassifier(nn.Module):
                     nn.Dropout(dropout)
                 ])
                 prev_size = hidden_size
-            
+
             layers.append(nn.Linear(prev_size, num_classes))
         else:
             # Simple classifier
@@ -207,9 +207,9 @@ class CustomClassifier(nn.Module):
                 nn.Dropout(dropout),
                 nn.Linear(input_features, num_classes)
             ])
-        
+
         self.classifier = nn.Sequential(*layers)
-    
+
     def forward(self, x):
         return self.classifier(x)
 
@@ -217,7 +217,7 @@ class CustomClassifier(nn.Module):
 def replace_classifier(model, num_classes, hidden_sizes=None, dropout=0.5):
     """
     Replace model's classifier with custom one.
-    
+
     Parameters
     ----------
     model : nn.Module
@@ -228,7 +228,7 @@ def replace_classifier(model, num_classes, hidden_sizes=None, dropout=0.5):
         Hidden layer sizes for custom classifier
     dropout : float
         Dropout rate
-    
+
     Returns
     -------
     model : nn.Module
@@ -250,5 +250,5 @@ def replace_classifier(model, num_classes, hidden_sizes=None, dropout=0.5):
         model.head = CustomClassifier(input_features, num_classes, hidden_sizes, dropout)
     else:
         raise ValueError("Cannot identify classifier layer")
-    
+
     return model
